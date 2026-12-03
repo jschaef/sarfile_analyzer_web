@@ -57,6 +57,7 @@ the caches to the host.
 | GET | `/files/{name}/threshold?header=&metric=` | devices where `metric` lies in `min`..`max` (options below) |
 | GET | `/metrics` | description per sar metric (the Streamlit "man pages") |
 | GET | `/info` | admin contact (`ADMIN_EMAIL`, `ADMIN_COMMUNICATION`), code links, whether signup is on – no login |
+| GET | `/maintenance` | the announced maintenance (scheduled or in progress) or `null` – no login, shown on the login page |
 | POST | `/signup` | new account with role `user` – no login; `SAR_WEB_SIGNUP=false` → 403 |
 | PUT | `/users/me/password` | change your own password (`current_password`, `new_password`) |
 | GET | `/admin/users` | users with role, available roles, login counter |
@@ -66,6 +67,7 @@ the caches to the host.
 | GET · POST · DELETE | `/admin/metrics` | metric descriptions · add · delete (`?metric=a&metric=b`) |
 | GET · POST · PUT · DELETE | `/admin/headers` | headings (header, alias, keyword, description) · add · update (`original_header`) · delete (`?header=`) |
 | GET · DELETE | `/admin/redis` · `/admin/redis/fields` | Redis keys with hash fields · delete fields of a hash |
+| GET · PUT · DELETE | `/admin/maintenance` | the maintenance notice (also when over); PUT `{message, start, end, block_logins}`, times ISO 8601 with a time zone, returned in UTC. While one with `block_logins` runs, `/token` and `/signup` answer 503 with `Retry-After` for everybody but admins. Shared with the Streamlit app and `/api/v1` (sarfile_analyzer_ng `code/maintenance.py`, `$UPLOAD_DIR/config/maintenance.json`); 501 with an older sarfile_analyzer_ng |
 | GET · PUT | `/admin/settings` | runtime settings of `config.py` with their source (`admin`, `environment`, `default`); PUT `{"values": {name: value}}`, `null` removes the stored value. Secrets (Redis password) are never returned. 501 with a sarfile_analyzer_ng older than `config.EDITABLE_SETTINGS` |
 
 `/admin/*` needs the role `admin`. The role is read from data.db on every
