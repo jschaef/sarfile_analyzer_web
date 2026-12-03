@@ -60,7 +60,8 @@ werden. Kurzfassung für Agenten: [`../CLAUDE.md`](../CLAUDE.md).
   lesen sie zur Laufzeit – beides setzen.
 - **`proxy.ts`** (Next-16-Name für Middleware): hängt das Bearer-Token aus dem
   httpOnly-Cookie `sar_session` an `/api/v2/*`, schützt die App-Seiten.
-  Ohne Session erlaubt: `/api/v2/health`, `/api/v2/token`, `/api/v2/info`
+  Ohne Session erlaubt: `/api/v2/health`, `/api/v2/token`, `/api/v2/info`,
+  `/api/v2/maintenance`
   (Signup läuft über den Route-Handler `/api/auth/signup`).
 - Auf Pfaden im proxy-Matcher **puffert Next den Request-Body und schneidet
   bei 10 MB ab** → Upload läuft über `app/api/upload/route.ts` (außerhalb des
@@ -214,7 +215,8 @@ werden. Kurzfassung für Agenten: [`../CLAUDE.md`](../CLAUDE.md).
 - Endpunkte (Auszug): `/info`, `/signup`, `/token`, `/users/me`,
   `PUT /users/me/password`, `/files` (Upload 201, Liste, Delete),
   `/files/{name}` (Header, Restarts), `.../series`, `.../threshold`,
-  `/admin/users|logins|metrics|headers|redis|redis/fields|settings`.
+  `/admin/users|logins|metrics|headers|redis|redis/fields|settings|maintenance`,
+  `/maintenance` (ohne Login).
   Fehler: 400 ServiceError, 403 Forbidden, 409 Conflict, 501 Unsupported
   (z. B. Settings bei zu altem sarfile_analyzer_ng).
 - `threshold`: erst Zeitfenster, dann Wertefilter – Zeitfenster ohne Daten
@@ -248,6 +250,26 @@ werden. Kurzfassung für Agenten: [`../CLAUDE.md`](../CLAUDE.md).
 - Ohne Web-Frontend per Kommandozeile setzen:
   `UPLOAD_DIR=$PWD/upload venv/bin/python -c 'import config; print(config.update_settings({"admin_email": "…"}))'`
   (in `code/`; `None` entfernt einen Wert).
+
+## 6a. Wartungsankündigung (Admin › Maintenance, Dezember 2026)
+
+- Eine Wartung zur Zeit (Text, Beginn, Ende, „Logins sperren“), gemeinsam
+  mit der Streamlit-App (Aufgabe „Maintenance“) und `/api/v1`: einzige Quelle
+  ist sarfile_analyzer_ng `code/maintenance.py` mit
+  `$UPLOAD_DIR/config/maintenance.json`. sar-web-api ruft nur dieses Modul
+  (`accounts.maintenance_*`); ohne das Modul (älteres ng) 501 bzw. kein Banner.
+- Zeiten in UTC gespeichert und geliefert, im Browser lokal angezeigt
+  (`Intl.DateTimeFormat("en-GB")` mit Zonenkürzel) und eingegeben
+  (`datetime-local` → `toISOString()`).
+- `components/maintenance-banner.tsx`: Banner in `AuthPage` (Login, Signup)
+  und im App-Layout; lädt `/api/v2/maintenance` beim Mount, alle 60 s und
+  nach dem Event `sar:maintenance-changed` der Admin-Seite. Sichtbar ab dem
+  Speichern bis zum Ende.
+- Sperre (Entscheidung 03.12.2026): nur neue Logins und Signups von
+  Nicht-Admins → 503 mit `Retry-After`; `lib/auth-route.ts` reicht das als
+  `code: "maintenance"` durch, Login- und Signup-Formular zeigen Text und
+  geplantes Ende in Ortszeit (`explainRefusal`). Laufende Sitzungen bleiben.
+- Tests: `backend/tests/test_maintenance.py`, `e2e/maintenance.spec.ts`.
 
 ## 7. Tests und lokale Entwicklung
 
