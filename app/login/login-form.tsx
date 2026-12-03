@@ -3,6 +3,7 @@
 import { LogInIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { explainRefusal } from "@/components/maintenance-banner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,6 +16,7 @@ const FORM_ERRORS: Record<string, string> = {
   invalid: "Invalid username or password",
   missing: "Username and password are required",
   unavailable: "Login failed - is the server reachable?",
+  maintenance: "Login is disabled during the maintenance - see the notice above",
 };
 
 export function LoginForm() {
@@ -36,7 +38,8 @@ export function LoginForm() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        setError(body.detail ?? "Login failed");
+        // 503: a maintenance blocks the login of users who are not admins
+        setError(response.status === 503 ? await explainRefusal(body.detail) : (body.detail ?? "Login failed"));
         return;
       }
       router.replace(safeNext(searchParams.get("next")));
@@ -71,7 +74,7 @@ export function LoginForm() {
           </div>
           {error && (
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription data-testid="login-error">{error}</AlertDescription>
             </Alert>
           )}
           <Button type="submit" className="w-full" disabled={pending}>

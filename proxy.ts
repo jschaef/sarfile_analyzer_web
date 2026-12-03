@@ -3,7 +3,8 @@ import { SESSION_COOKIE } from "@/lib/session";
 
 // Endpoints of sar-web-api that work without a bearer token. Signup is not
 // among them: the browser signs up through app/api/auth/signup.
-const PUBLIC_API = new Set(["/api/v2/health", "/api/v2/token", "/api/v2/info"]);
+// The maintenance notice is shown on the login page, too.
+const PUBLIC_API = new Set(["/api/v2/health", "/api/v2/token", "/api/v2/info", "/api/v2/maintenance"]);
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

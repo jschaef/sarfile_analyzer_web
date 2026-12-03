@@ -27,6 +27,12 @@ export async function authenticate(username: string, password: string): Promise<
   if (upstream.status === 401) {
     return { ok: false, status: 401, code: "invalid", detail: "Invalid username or password" };
   }
+  if (upstream.status === 503) {
+    // a maintenance blocks logins; the detail names its planned end
+    const body = await upstream.json().catch(() => ({}));
+    const detail = typeof body?.detail === "string" ? body.detail : "Login is disabled during the maintenance";
+    return { ok: false, status: 503, code: "maintenance", detail };
+  }
   if (!upstream.ok) {
     return { ok: false, status: 502, code: "unavailable", detail: "Login failed" };
   }

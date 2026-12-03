@@ -10,6 +10,7 @@ const ADMIN_VIEWS = [
   { href: "/admin/database", label: "DB Management" },
   { href: "/admin/redis", label: "Redis Management" },
   { href: "/admin/settings", label: "Settings" },
+  { href: "/admin/maintenance", label: "Maintenance" },
 ];
 
 export function AdminNav() {
