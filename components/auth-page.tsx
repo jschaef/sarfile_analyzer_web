@@ -1,4 +1,5 @@
 import { ActivityIcon } from "lucide-react";
+import { MaintenanceBanner } from "@/components/maintenance-banner";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 // Frame of the pages that work without a session (login, signup).
@@ -14,6 +15,7 @@ export function AuthPage({ subtitle, children }: { subtitle: string; children: R
           <h1 className="text-2xl font-semibold tracking-tight">SAR Analyzer</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
+        <MaintenanceBanner />
         {children}
       </div>
     </div>

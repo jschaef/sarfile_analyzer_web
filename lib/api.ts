@@ -109,6 +109,21 @@ export type Setting = {
   value: string | number | boolean;
 };
 
+// The announced maintenance, shared with the Streamlit app and /api/v1.
+// Times are ISO 8601 in UTC; shown in the browser's time zone.
+export type Maintenance = {
+  message: string;
+  start: string;
+  end: string;
+  block_logins: boolean;
+  phase: "scheduled" | "active" | "over";
+  logins_blocked: boolean;
+  updated_by: string;
+  updated_at: string | null;
+};
+
+export type MaintenanceInput = { message: string; start: string; end: string; block_logins: boolean };
+
 export type UserEntry = { username: string; role: string };
 
 export type UsersResponse = {
@@ -190,9 +205,16 @@ type ThresholdParams = {
 export const api = {
   me: () => get<{ username: string; role: string }>("/users/me"),
   info: () => get<Info>("/info"),
+  // public: scheduled or in progress, null otherwise
+  maintenance: () => get<{ maintenance: Maintenance | null }>("/maintenance").then((r) => r.maintenance),
   changeOwnPassword: (current_password: string, new_password: string) =>
     send<{ changed: boolean }>("PUT", "/users/me/password", { current_password, new_password }),
   admin: {
+    // also when over (phase "over")
+    maintenance: () => get<{ maintenance: Maintenance | null }>("/admin/maintenance").then((r) => r.maintenance),
+    setMaintenance: (input: MaintenanceInput) =>
+      send<{ maintenance: Maintenance }>("PUT", "/admin/maintenance", input).then((r) => r.maintenance),
+    deleteMaintenance: () => send<{ deleted: boolean }>("DELETE", "/admin/maintenance"),
     users: () => get<UsersResponse>("/admin/users"),
     setRole: (username: string, role: string) => send("PUT", `/admin/users/${enc(username)}/role`, { role }),
     setPassword: (username: string, password: string) =>

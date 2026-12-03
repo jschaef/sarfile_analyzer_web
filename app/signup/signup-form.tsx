@@ -4,6 +4,7 @@ import { UserPlusIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useInfo } from "@/components/help-note";
+import { explainRefusal } from "@/components/maintenance-banner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -34,6 +35,10 @@ export function SignupForm() {
         body: JSON.stringify({ username: form.get("username"), password: form.get("password") }),
       });
       const body = await response.json().catch(() => ({}));
+      if (response.status === 503) {
+        setError(await explainRefusal(body.detail));
+        return;
+      }
       if (!response.ok) {
         setError(body.detail ?? "Signup failed");
         return;
