@@ -1,5 +1,6 @@
 """Accounts and administration: users, roles, login history, the metric and
-heading tables, Redis keys, the admin settings of config.py.
+heading tables, Redis keys, the admin settings of config.py, the maintenance
+notice (sarfile_analyzer_ng's maintenance.py).
 
 Every read and write goes through sarfile_analyzer_ng's own functions
 (`sql_stuff`, `handle_user_status`, `sqlite2_polars`, `redis_mng`) - the code
@@ -32,6 +33,11 @@ from api import services  # noqa: E402
 from api.services import ServiceError  # noqa: E402
 from config import Config  # noqa: E402
 
+try:  # the maintenance notice needs a newer sarfile_analyzer_ng
+    import maintenance  # noqa: E402
+except ImportError:  # pragma: no cover - older checkout
+    maintenance = None
+
 from . import data  # noqa: E402
 
 logger = logging.getLogger("sar_web_api")
@@ -50,6 +56,14 @@ class Forbidden(Exception):
 
 class Unsupported(Exception):
     """The sarfile_analyzer_ng checkout is too old for this feature."""
+
+
+class LoginBlocked(Exception):
+    """A maintenance blocks logins (and signups) of users who are not admins."""
+
+    def __init__(self, detail: str, retry_after: int):
+        super().__init__(detail)
+        self.retry_after = retry_after
 
 
 _db_lock = threading.RLock()
@@ -126,6 +140,8 @@ def _check_new_username(username: str) -> None:
 def signup(username: str, password: str) -> dict:
     if not signup_enabled():
         raise Forbidden("Signup is disabled")
+    # a new account could not log in anyway
+    _refuse_during_maintenance(None)
     _check_new_username(username)
     if not password:
         raise ServiceError("An empty password is not allowed")
@@ -409,3 +425,54 @@ def update_settings(changes: dict) -> list[dict]:
     except ValueError as exc:
         raise ServiceError(str(exc))
     return settings()
+
+
+# --------------------------------------------------------------------------
+# maintenance notice: one state with Streamlit and /api/v1
+# ($UPLOAD_DIR/config/maintenance.json, via sarfile_analyzer_ng's maintenance.py)
+# --------------------------------------------------------------------------
+def _maintenance_support() -> None:
+    if maintenance is None:
+        raise Unsupported("The maintenance notice needs a newer sarfile_analyzer_ng (maintenance.py)")
+
+
+def maintenance_status() -> dict:
+    """The announced maintenance (scheduled or in progress), or None."""
+    if maintenance is None:
+        return {"maintenance": None}
+    return maintenance.status()
+
+
+def _refuse_during_maintenance(user_role: str | None) -> None:
+    if maintenance is None:
+        return
+    blocking = maintenance.login_blocked_for(user_role)
+    if blocking:
+        seconds = int((blocking.end - maintenance.utcnow()).total_seconds())
+        raise LoginBlocked(maintenance.blocked_message(blocking), max(seconds, 1))
+
+
+def check_login_allowed(username: str) -> None:
+    """LoginBlocked if a maintenance blocks this user's login; admins pass."""
+    _refuse_during_maintenance(role(username))
+
+
+def get_maintenance() -> dict:
+    """The stored maintenance, also when it is over (phase 'over')."""
+    _maintenance_support()
+    stored = maintenance.load()
+    return {"maintenance": stored.to_dict() if stored else None}
+
+
+def set_maintenance(message: str, start: str, end: str, block_logins: bool, admin: str) -> dict:
+    _maintenance_support()
+    try:
+        saved = maintenance.save(message, start, end, block_logins, updated_by=admin)
+    except maintenance.MaintenanceError as exc:
+        raise ServiceError(str(exc)) from None
+    return {"maintenance": saved.to_dict()}
+
+
+def delete_maintenance() -> dict:
+    _maintenance_support()
+    return {"deleted": maintenance.clear()}

@@ -72,6 +72,15 @@ async def _unsupported(_, exc: accounts.Unsupported):
     return JSONResponse(status_code=501, content={"detail": str(exc)})
 
 
+@app.exception_handler(accounts.LoginBlocked)
+async def _login_blocked(_, exc: accounts.LoginBlocked):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": str(exc)},
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
 @app.get(f"{PREFIX}/health")
 def health():
     return {"status": "ok"}
@@ -88,6 +97,13 @@ class TokenRequest(BaseModel):
 @app.post(f"{PREFIX}/token")
 def token(request: TokenRequest):
     ok = accounts.verify_password(request.username, request.password)
+    if ok:
+        try:
+            # admins may log in during a maintenance, others not
+            accounts.check_login_allowed(request.username)
+        except accounts.LoginBlocked:
+            accounts.record_login(request.username, False)
+            raise
     accounts.record_login(request.username, ok)
     if not ok:
         raise HTTPException(status_code=401, detail="Invalid username or password")
@@ -110,6 +126,13 @@ def me(username: str = Depends(current_user)):
 def info():
     """Contact and project links for the Help and Info pages (no login)."""
     return accounts.info()
+
+
+@app.get(f"{PREFIX}/maintenance")
+def maintenance_status():
+    """The announced maintenance (scheduled or in progress) or null; no login,
+    the login page shows it, too."""
+    return accounts.maintenance_status()
 
 
 # --------------------------------------------------------------------------
@@ -391,3 +414,31 @@ class SettingsRequest(BaseModel):
 @app.put(f"{PREFIX}/admin/settings")
 def admin_update_settings(request: SettingsRequest, admin: str = Depends(admin_user)):
     return {"settings": accounts.update_settings(request.values)}
+
+
+# --------------------------------------------------------------------------
+# Maintenance notice (admin); shared with the Streamlit app and /api/v1
+# --------------------------------------------------------------------------
+class MaintenanceRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+    # ISO 8601 with a time zone; returned in UTC
+    start: str = Field(min_length=1, max_length=40)
+    end: str = Field(min_length=1, max_length=40)
+    block_logins: bool = False
+
+
+@app.get(f"{PREFIX}/admin/maintenance")
+def admin_maintenance(admin: str = Depends(admin_user)):
+    return accounts.get_maintenance()
+
+
+@app.put(f"{PREFIX}/admin/maintenance")
+def admin_set_maintenance(request: MaintenanceRequest, admin: str = Depends(admin_user)):
+    return accounts.set_maintenance(
+        request.message, request.start, request.end, request.block_logins, admin
+    )
+
+
+@app.delete(f"{PREFIX}/admin/maintenance")
+def admin_delete_maintenance(admin: str = Depends(admin_user)):
+    return accounts.delete_maintenance()
