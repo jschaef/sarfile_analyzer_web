@@ -27,6 +27,7 @@ from .auth import (  # noqa: E402
     admin_user,
     create_token,
     current_session,
+    decode_token,
     current_user,
     revocations,
 )
@@ -107,13 +108,16 @@ def token(request: TokenRequest):
     accounts.record_login(request.username, ok)
     if not ok:
         raise HTTPException(status_code=401, detail="Invalid username or password")
-    return create_token(request.username)
+    issued = create_token(request.username)
+    accounts.record_activity(decode_token(issued["access_token"]).jti, request.username)
+    return issued
 
 
 @app.post(f"{PREFIX}/logout")
 def logout(session: Session = Depends(current_session)):
     """Revoke the presented token; it is rejected from now on."""
     revocations().revoke(session)
+    accounts.end_session(session.jti)
     return {"revoked": True}
 
 
@@ -442,3 +446,13 @@ def admin_set_maintenance(request: MaintenanceRequest, admin: str = Depends(admi
 @app.delete(f"{PREFIX}/admin/maintenance")
 def admin_delete_maintenance(admin: str = Depends(admin_user)):
     return accounts.delete_maintenance()
+
+
+# --------------------------------------------------------------------------
+# who is logged in (shared with the Streamlit app)
+# --------------------------------------------------------------------------
+@app.get(f"{PREFIX}/admin/sessions")
+def admin_sessions(admin: str = Depends(admin_user)):
+    """Users of the Streamlit app and of this frontend active within the
+    last active_session_minutes (an admin setting) who did not log out."""
+    return accounts.active_sessions()
