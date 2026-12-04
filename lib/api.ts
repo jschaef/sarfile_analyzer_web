@@ -124,6 +124,18 @@ export type Maintenance = {
 
 export type MaintenanceInput = { message: string; start: string; end: string; block_logins: boolean };
 
+// A session of the Streamlit app or of this frontend that was active within
+// the last `minutes` (the admin setting active_session_minutes) and did not
+// log out. Times are ISO 8601 in UTC.
+export type ActiveSession = {
+  username: string;
+  source: "streamlit" | "web";
+  login_at: string;
+  last_seen: string;
+};
+
+export type ActiveSessions = { minutes: number; sessions: ActiveSession[] };
+
 export type UserEntry = { username: string; role: string };
 
 export type UsersResponse = {
@@ -215,6 +227,7 @@ export const api = {
     setMaintenance: (input: MaintenanceInput) =>
       send<{ maintenance: Maintenance }>("PUT", "/admin/maintenance", input).then((r) => r.maintenance),
     deleteMaintenance: () => send<{ deleted: boolean }>("DELETE", "/admin/maintenance"),
+    sessions: () => get<ActiveSessions>("/admin/sessions"),
     users: () => get<UsersResponse>("/admin/users"),
     setRole: (username: string, role: string) => send("PUT", `/admin/users/${enc(username)}/role`, { role }),
     setPassword: (username: string, password: string) =>

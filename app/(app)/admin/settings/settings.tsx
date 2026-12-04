@@ -46,6 +46,16 @@ const GROUPS: { title: string; description: string; fields: Record<string, [stri
     },
   },
   {
+    title: "Active sessions",
+    description: "Admin > Active Sessions, here and in the Streamlit app",
+    fields: {
+      active_session_minutes: [
+        "Active within (minutes)",
+        "A session counts as logged in while it was used within this many minutes",
+      ],
+    },
+  },
+  {
     title: "Streamlit app",
     description: "Links between this frontend and the classic sar analyzer",
     fields: {
