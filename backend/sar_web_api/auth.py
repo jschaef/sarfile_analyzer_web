@@ -151,6 +151,7 @@ def current_user(session: Session = Depends(current_session)) -> str:
 
     if accounts.role(session.username) is None:
         raise HTTPException(status_code=401, detail="User no longer exists")
+    accounts.record_activity(session.jti, session.username)
     return session.username
 
 
@@ -164,4 +165,5 @@ def admin_user(session: Session = Depends(current_session)) -> str:
         raise HTTPException(status_code=401, detail="User no longer exists")
     if user_role != "admin":
         raise HTTPException(status_code=403, detail="Admins only")
+    accounts.record_activity(session.jti, session.username)
     return session.username

@@ -1,6 +1,7 @@
 """Accounts and administration: users, roles, login history, the metric and
 heading tables, Redis keys, the admin settings of config.py, the maintenance
-notice (sarfile_analyzer_ng's maintenance.py).
+notice (sarfile_analyzer_ng's maintenance.py) and who is logged in
+(its presence.py).
 
 Every read and write goes through sarfile_analyzer_ng's own functions
 (`sql_stuff`, `handle_user_status`, `sqlite2_polars`, `redis_mng`) - the code
@@ -37,6 +38,11 @@ try:  # the maintenance notice needs a newer sarfile_analyzer_ng
     import maintenance  # noqa: E402
 except ImportError:  # pragma: no cover - older checkout
     maintenance = None
+
+try:  # "who is logged in" needs a newer sarfile_analyzer_ng
+    import presence  # noqa: E402
+except ImportError:  # pragma: no cover - older checkout
+    presence = None
 
 from . import data  # noqa: E402
 
@@ -476,3 +482,29 @@ def set_maintenance(message: str, start: str, end: str, block_logins: bool, admi
 def delete_maintenance() -> dict:
     _maintenance_support()
     return {"deleted": maintenance.clear()}
+
+
+# --------------------------------------------------------------------------
+# who is logged in: one state with the Streamlit app
+# ($UPLOAD_DIR/config/presence.sqlite, via sarfile_analyzer_ng's presence.py)
+# --------------------------------------------------------------------------
+def _session_key(jti: str) -> str:
+    return f"web-{jti}"
+
+
+def record_activity(jti: str, username: str) -> None:
+    """This token was used just now (never raises; throttled in presence.py)."""
+    if presence is not None:
+        presence.touch(_session_key(jti), username, presence.WEB)
+
+
+def end_session(jti: str) -> None:
+    if presence is not None:
+        presence.end(_session_key(jti))
+
+
+def active_sessions() -> dict:
+    """Sessions of the Streamlit app and this frontend active within the window."""
+    if presence is None:
+        raise Unsupported("Active sessions need a newer sarfile_analyzer_ng (presence.py)")
+    return {"minutes": presence.window_minutes(), "sessions": presence.active()}
