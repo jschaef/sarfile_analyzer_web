@@ -244,10 +244,11 @@ werden. Kurzfassung für Agenten: [`../CLAUDE.md`](../CLAUDE.md).
 - Settings: `admin_email`, `admin_communication`, `max_header_count` (1–12),
   `cols_per_line` (1–8), `redis_enabled/host/port/user/password`,
   `web_frontend_url` (Button „New web frontend“ in der Streamlit-Sidebar),
-  `streamlit_url` („Classic app“ im Header des Web-Frontends). URLs nur
+  `streamlit_url` („Classic app“ im Header des Web-Frontends),
+  `active_session_minutes` (Abschnitt 6b). URLs nur
   `http(s)://`, leer = kein Link.
 - Web-UI: `app/(app)/admin/settings/settings.tsx`, Gruppen Contact,
-  Analysis views, Redis, Streamlit app. Gruppen, deren Settings das
+  Analysis views, Redis, Active sessions, Streamlit app. Gruppen, deren Settings das
   installierte sarfile_analyzer_ng nicht kennt, werden ausgeblendet.
 - Ohne Web-Frontend per Kommandozeile setzen:
   `UPLOAD_DIR=$PWD/upload venv/bin/python -c 'import config; print(config.update_settings({"admin_email": "…"}))'`
@@ -272,6 +273,23 @@ werden. Kurzfassung für Agenten: [`../CLAUDE.md`](../CLAUDE.md).
   `code: "maintenance"` durch, Login- und Signup-Formular zeigen Text und
   geplantes Ende in Ortszeit (`explainRefusal`). Laufende Sitzungen bleiben.
 - Tests: `backend/tests/test_maintenance.py`, `e2e/maintenance.spec.ts`.
+
+## 6b. Aktive Sitzungen (Admin › Active Sessions, Dezember 2026)
+
+- Wer gerade eingeloggt ist – hier und in der Streamlit-App (Aufgabe
+  „Active Sessions“). Einzige Quelle ist sarfile_analyzer_ng
+  `code/presence.py` mit `$UPLOAD_DIR/config/presence.sqlite`; ohne das
+  Modul (älteres ng) antwortet `/admin/sessions` mit 501 und es wird nichts
+  mitgeschrieben.
+- „Eingeloggt“ (Entscheidung 04.12.2026): nicht ausgeloggt und innerhalb von
+  `active_session_minutes` (Setting, Default 15) aktiv – ein geschlossener Tab
+  fällt erst nach dieser Zeit heraus. Nur Anzeige, kein Beenden.
+- sar-web-api schreibt einen Eintrag je Token (`web-<jti>`): beim Login, bei
+  jeder Anfrage über `current_user`/`admin_user` (höchstens alle 60 s) und
+  entfernt ihn bei `/logout`. Die Token-ID wird nie ausgeliefert. `/api/v1`
+  (MCP-Agenten) wird bewusst nicht erfasst.
+- Seite `app/(app)/admin/sessions/`: lädt alle 60 s neu, Knopf „Refresh“.
+- Tests: `backend/tests/test_sessions.py`, `e2e/sessions.spec.ts`.
 
 ## 7. Tests und lokale Entwicklung
 
